@@ -1,5 +1,6 @@
-$env:UV_COMPILE_BYTECODE=0
-$env:UV_NO_CACHE=1
+setx UV_COMPILE_BYTECODE 0
+setx UV_NO_CACHE 1
+
 uv python install --upgrade
 uv tool install --upgrade ruff
 uv tool install --upgrade 'pyright[nodejs]'
