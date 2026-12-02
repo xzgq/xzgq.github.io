@@ -2,11 +2,11 @@
 
 curl -LsSf https://astral.sh/uv/install.sh | sh
 
-uv python install
-uv tool install ruff
-uv tool install 'pyright[nodejs]'
-uv tool install bandit
-uv tool install safety
-uv tool install 'scancode-toolkit[full]'
+uv python install --upgrade
+uv tool install --upgrade ruff
+uv tool install --upgrade 'pyright[nodejs]'
+uv tool install --upgrade bandit
+uv tool install --upgrade safety
+uv tool install --upgrade 'scancode-toolkit[full]'
 
 
