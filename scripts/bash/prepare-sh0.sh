@@ -1,0 +1,212 @@
+#!/usr/bin/env bash
+
+[[ "$USER" = "ecs-user" ]] || return
+
+# 第一步
+# 配置基础hostname
+sudo tee /etc/hosts > /dev/null << EOF
+sh0.p-inv.cn
+EOF
+# 设置正确的时区
+sudo timedatectl set-timezone 'Asia/Shanghai'
+# 备份并更新apt源配置
+case $(lsb_release -cs) in
+  resolute)
+    SOURCES='/etc/apt/sources.list.d/ubuntu.list'
+    MIRRORS='https://mirrors.cloud.aliyuncs.com/ubuntu'
+    sudo cp $SOURCES $SOURCES.bak
+    sudo sed "s/^\(URIs: \).*$/\1$MIRRORS/" -i $SOURCES
+    ;;
+esac
+# 更新本地的软件包索引
+sudo apt-get update -y
+# 根据本地已有的软件包索引，将系统中已安装的软件包升级到最高版本
+sudo apt-get upgrade -yq
+
+# 第二步
+# 安装基础工具
+#   vim: 键盘驱动的文本编辑器
+#   git: 分布式版本控制工具
+#   git-lfs: git大文件模式
+#   tree: 形成tree格式的文件目录
+#   zsh: 功能强大的Shell终端
+#   pass: 基于GPG的密码管理器
+#   zip: ZIP压缩工具
+#   unar: 综合解压工具
+#   htop: 交互式系统进程监控器
+#   dos2unix: DOS换行符转换工具
+#   ufw: 本地防火墙
+#   nginx: 本地WEB服务
+#   postfix: 本地邮箱服务
+#   mailutils: 本地邮箱工具
+sudo apt-get install -yq \
+    vim git git-lfs tree zsh pass zip unar htop dos2unix \
+    ufw nginx postfix mailutils
+
+sudo dpkg-reconfigure postfix
+sudo sed 's/\(mailbox_size_limit = \).*/message_size_limit = 512000\n\151200000/' -i /etc/postfix/main.cf
+sudo chown root:root /var/spool/postfix/etc/resolv.conf
+
+# 第三步
+# 配置基础crontab
+#   0500：配置每天05:00要执行的内容
+CRONDIR='/etc/cron.0500'
+sudo mkdir -p $CRONDIR
+sudo tee $CRONDIR/apt-refresh.sh > /dev/null << EOF
+#!/usr/bin/sh
+
+apt-get update -y
+apt-get upgrade -yq
+EOF
+sudo tee -a /etc/crontab > /dev/null << EOF
+0  5    * * *   root	test -x /usr/sbin/anacron || ( cd / && run-parts --report $CRONDIR )
+EOF
+
+# 第四步
+# 配置sshd_config
+sudo sed -i /etc/ssh/sshd_config \
+  -e 's/#\(Port 22\)/\1\nPort 9922/' \
+  -e 's/#\(PermitRootLogin \)yes/\1 no/' \
+  -e 's/#\(ClientAliveInterval \).*/\130/'
+
+sudo systemctl daemon-reload
+sudo systemctl restart ssh.socket
+
+config_ohmyzsh() {
+local THEUSER=$1
+local HOMEDIR="/home/$THEUSER"
+sudo -u $THEUSER tee "$HOMEDIR/install-ohmyzsh.sh" > /dev/null << EOF
+#!/usr/bin/env sh
+
+cd ~
+export REMOTE='https://mirrors.tuna.tsinghua.edu.cn/git/ohmyzsh.git'
+git clone \$MIRROR
+pushd ohmyzsh/tools > /dev/null
+echo 安装过程会启动zsh，exit或Ctrl+D退出
+sh install.sh
+popd > /dev/null
+rm -rf ohmyzsh
+# 配置oh-my-zsh的风格主题
+sed -i -e "s/\(ZSH_THEME=\).*/\1\"darkblood\"/" ~/.zshrc
+# 配置oh-my-zsh自动更新
+sed -i -e "s/# \(zstyle ':omz:update' mode auto .*\)/\1/" ~/.zshrc
+EOF
+sudo -u $THEUSER sh "$HOMEDIR/install-ohmyzsh.sh"
+}
+
+# 第五步
+# 配置ssh_config
+config() {
+local THEUSER=ecs-user
+local HOMEDIR="/home/$THEUSER"
+local SSHDIR="$HOMEDIR/.ssh"
+local KEYFILE="$SSHDIR/id_ed25519"
+ssh-keygen -q -N "" -C "$THEUSER@sh0.p-inv.cn" -t ed25519 -f $KEYFILE
+cat $KEYFILE.pub
+cat > "$SSHDIR/config" << EOF
+Host gitee
+    HostName gitee.com
+    User XZGQ
+    PrefererdAuthentications publickey
+    IdentifyFile ~/.ssh/id_ed25519
+
+Host github
+    HostName github.com
+    User git
+    PrefererdAuthentications publickey
+    IdentifyFile ~/.ssh/id_ed25519
+
+Host sh1
+    HostName sh1.p-inv.cn
+    User $THEUSER
+    PrefererdAuthentications publickey
+    IdentifyFile ~/.ssh/id_ed25519
+
+EOF
+
+cd ~
+local REMOTE='https://mirrors.tuna.tsinghua.edu.cn/git/ohmyzsh.git'
+git clone $REMOTE
+pushd ohmyzsh/tools > /dev/null
+REMOTE=$REMOTE sh install.sh
+popd > /dev/null
+rm -rf ohmyzsh
+sed -i -e "s/\(ZSH_THEME=\).*/\1\"darkblood\"/" ~/.zshrc
+sed -i -e "s/# \(zstyle ':omz:update' mode auto .*\)/\1/" ~/.zshrc
+}
+
+config
+
+
+# 第六步
+# 配置ufw防火墙
+sudo systemctl enable ufw
+sudo ufw allow ssh
+sudo ufw allow 9922/tcp
+sudo ufw allow 1666/tcp
+sudo ufw enable
+sudo systemctl restart sshd
+sudo systemctl restart ufw
+
+# 第七步
+# 配置磁盘交换文件
+sudo swapoff -a
+SWAPFILE=/var/swapfile
+sudo dd if=/dev/zero of=$SWAPFILE bs=1G count=6
+sudo chmod 600 $SWAPFILE
+sudo mkswap $SWAPFILE
+sudo tee /etc/sysctl.d/99-swappiness.conf > /dev/null << EOF
+vm.swappiness = 70
+EOF
+sudo swapon -a
+free -m
+
+# 第八步
+# 配置基础用户
+gen_user() {
+local THEUSER=$1
+sudo useradd -m -s /usr/bin/zsh $THEUSER
+local HOMEDIR="/home/$THEUSER"
+local SSHDIR="$HOMEDIR/.ssh"
+local KEYFILE="$SSHDIR/id_ed25519"
+sudo -u $THEUSER ssh-keygen -q -N "" -C "$THEUSER@sh0.p-inv.cn" -t ed25519 -f $KEYFILE
+sudo -u $THEUSER cat $KEYFILE.pub
+sudo -u $THEUSER tee "$SSHDIR/config" > /dev/null << EOF
+Host gitee
+    HostName gitee.com
+    User XZGQ
+    PrefererdAuthentications publickey
+    IdentifyFile ~/.ssh/id_ed25519
+
+Host github
+    HostName github.com
+    User git
+    PrefererdAuthentications publickey
+    IdentifyFile ~/.ssh/id_ed25519
+
+Host sh1
+    HostName sh1.p-inv.cn
+    User $THEUSER
+    PrefererdAuthentications publickey
+    IdentifyFile ~/.ssh/id_ed25519
+
+EOF
+
+sudo -u $THEUSER tee > $HOMEDIR/install-ohmyzsh.sh << EOF
+#!/usr/bin/env  sh
+
+cd ~
+REMOTE='https://mirrors.tuna.tsinghua.edu.cn/git/ohmyzsh.git'
+git clone \$REMOTE
+pushd ohmyzsh/tools > /dev/null
+REMOTE=\$REMOTE sh install.sh
+popd > /dev/null
+rm -rf ohmyzsh
+sed -i -e "s/\(ZSH_THEME=\).*/\1\"darkblood\"/" ~/.zshrc
+sed -i -e "s/# \(zstyle ':omz:update' mode auto .*\)/\1/" ~/.zshrc
+EOF
+sudo -u $THEUSER sh $HOMEDIR/install-ohmyzsh.sh
+}
+
+gen_user tom
+gen_user git
