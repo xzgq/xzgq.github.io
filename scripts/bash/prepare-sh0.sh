@@ -96,26 +96,56 @@ sudo -u $THEUSER tee "$HOMEDIR/install-ohmyzsh.sh" > /dev/null << EOF
 #!/usr/bin/env sh
 
 cd ~
-export REMOTE='https://mirrors.tuna.tsinghua.edu.cn/git/ohmyzsh.git'
+REMOTE='https://mirrors.tuna.tsinghua.edu.cn/git/ohmyzsh.git'
 git clone \$MIRROR
 pushd ohmyzsh/tools > /dev/null
 echo 安装过程会启动zsh，exit或Ctrl+D退出
-sh install.sh
+ZSH="\$XDG_DATA_HOME/oh-my-zsh"
+ZDOTDIR="\$XDG_CONFIG_HOME/zsh"
+REMOTE=\$REMOTE ZSH=\$ZSH ZDOTDIR=\$ZDOTDIR sh install.sh --unattended
 popd > /dev/null
 rm -rf ohmyzsh
 # 配置oh-my-zsh的风格主题
-sed -i -e "s/\(ZSH_THEME=\).*/\1\"darkblood\"/" ~/.zshrc
+sed -i -e 's/\(ZSH_THEME=\).*/\1"darkblood"/' $ZDOTDIR/.zshrc
 # 配置oh-my-zsh自动更新
-sed -i -e "s/# \(zstyle ':omz:update' mode auto .*\)/\1/" ~/.zshrc
+sed -i -e "s/# \(zstyle ':omz:update' mode auto .*\)/\1/" $ZDOTDIR/.zshrc
 EOF
 sudo -u $THEUSER sh "$HOMEDIR/install-ohmyzsh.sh"
 }
 
 # 第五步
-# 配置ssh_config
+# 基础用户配置
 config() {
 local THEUSER=ecs-user
 local HOMEDIR="/home/$THEUSER"
+# 配置git
+mkdir -p $HOMEDIR/.config/git
+touch $HOMEDIR/.config/git/config
+git config --global 'url.git@localhost:github/.insteadOf' 'https://github.com/'
+git config --global 'url.git@localhost:github/.insteadOf' 'git@github.com:'
+git config --global 'url.git@localhost:github/.insteadOf' 'git@github:'
+git config --global 'url.git@localhost:github/.insteadOf' 'github:'
+git config --global 'core.quotepath' 'false'
+git config --global 'init.defaultbranch' 'master'
+git config --global 'i18n.logoutputencoding' 'utf-8'
+git config --global 'i18n.commit.encoding' 'utf-8'
+git config --global 'pull.rebase' 'false'
+cat > $HOMEDIR/.config/git/github-config << EOF
+[user]
+	name = xzgq
+	email = 17732086+xzgq@users.noreply.github.com 
+EOF
+cat > $HOMEDIR/.config/git/gitee-config << EOF
+[user]
+	name = XZGQ
+	email = 681984+xzgq@user.noreply.gitee.com
+EOF
+git config --global 'includeIf.hasconfig:remote.*.url:git@github.com:**.path' '~/.github-config'
+git config --global 'includeIf.hasconfig:remote.*.url:https://github.com/**.path' '~/.github-config'
+git config --global 'includeIf.hasconfig:remote.*.url:xzgq@gitee.com:**.path' '~/.gitee-config'
+git config --global 'includeIf.hasconfig:remote.*.url:https://gitee.com/**.path' '~/.gitee-config'
+touch $HOMEDIR/.config/git/ignore
+# 配置ssh_config
 local SSHDIR="$HOMEDIR/.ssh"
 local KEYFILE="$SSHDIR/id_ed25519"
 ssh-keygen -q -N "" -C "$THEUSER@sh0.p-inv.cn" -t ed25519 -f $KEYFILE
@@ -141,15 +171,7 @@ Host sh1
 
 EOF
 
-cd ~
-local REMOTE='https://mirrors.tuna.tsinghua.edu.cn/git/ohmyzsh.git'
-git clone $REMOTE
-pushd ohmyzsh/tools > /dev/null
-REMOTE=$REMOTE sh install.sh
-popd > /dev/null
-rm -rf ohmyzsh
-sed -i -e "s/\(ZSH_THEME=\).*/\1\"darkblood\"/" ~/.zshrc
-sed -i -e "s/# \(zstyle ':omz:update' mode auto .*\)/\1/" ~/.zshrc
+config_ohmyzsh $THEUSER
 }
 
 config
@@ -225,7 +247,7 @@ sudo -u $THEUSER sh $HOMEDIR/install-ohmyzsh.sh
 sudo -u $THEUSER rm $HOMEDIR/install-ohmyzsh.sh
 sudo -u $THEUSER tee -a "$HOMEDIR/.zshenv" > /dev/null << EOF
 export XDG_CONFIG_HOME="\${XDG_CONFIG_HOME:-\$HOME/.config}"
-export XDG_DATA_HOME="\${XDG_DATA_DIR:-\$HOME/.local/share}"
+export XDG_DATA_HOME="\${XDG_DATA_HOME:-\$HOME/.local/share}"
 export XDG_STATE_HOME="\${XDG_STATE_HOME:-\$HOME/.local/state}"
 export XDG_CACHE_HOME="\${XDG_CACHE_HOME:-\$HOME/.cache}"
 export XDG_RUNTIME_DIR="\${XDG_RUNTIME_DIR:-/run/user/\$UID}"
