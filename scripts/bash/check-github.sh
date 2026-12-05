@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 
-
 BASE_URL="https://xzgq.github.io/config/mirror/github.list"
 if ! wget -qN -O .mirror.list $BASE_URL; then
   echo "下载失败"
