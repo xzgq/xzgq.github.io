@@ -49,15 +49,32 @@ sudo chown root:root /var/spool/postfix/etc/resolv.conf
 
 # 第三步
 # 配置基础crontab
-#   0500：配置每天05:00要执行的内容
-CRONDIR='/etc/cron.0500'
-sudo mkdir -p $CRONDIR
-sudo tee $CRONDIR/apt-refresh.sh > /dev/null << EOF
-#!/usr/bin/sh
+gen_cron() {
+  local CRONDIR="/etc/cron.$1"
+  sudo mkdir -p $CRONDIR
+  local CRONFILE="$CRONDIR/$2"
+  sudo tee "$CRONFILE" > /dev/null
+  sudo chmod 755 "$CRONFILE"
+}
 
+#   0300：配置每天03:00要执行的内容
+gen_cron 0300 github-mirror << EOF
+#!/usr/bin/env bash
+
+[[ "\$USER" = "git" ]] || exit
+~/github/mirror.sh
+EOF
+#   0500：配置每天05:00要执行的内容
+gen_cron 0500 apt-refresh << EOF
+#!/usr/bin/env bash
+
+[[ "\$USER" = "root" ]] || exit
+
+resolvectl flush-caches
 apt-get update -y
 apt-get upgrade -yq
 EOF
+sudo chmod 755 $CRONFILE
 sudo tee -a /etc/crontab > /dev/null << EOF
 0  5    * * *   root	test -x /usr/sbin/anacron || ( cd / && run-parts --report $CRONDIR )
 EOF
