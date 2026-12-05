@@ -163,9 +163,8 @@ free -m
 
 # 第八步
 # 配置基础用户
-gen_user() {
+config_user() {
 local THEUSER=$1
-sudo useradd -m -s /usr/bin/zsh $THEUSER
 local HOMEDIR="/home/$THEUSER"
 local SSHDIR="$HOMEDIR/.ssh"
 local KEYFILE="$SSHDIR/id_ed25519"
@@ -206,7 +205,34 @@ sed -i -e "s/\(ZSH_THEME=\).*/\1\"darkblood\"/" ~/.zshrc
 sed -i -e "s/# \(zstyle ':omz:update' mode auto .*\)/\1/" ~/.zshrc
 EOF
 sudo -u $THEUSER sh $HOMEDIR/install-ohmyzsh.sh
+sudo -u $THEUSER rm $HOMEDIR/install-ohmyzsh.sh
+sudo -u $THEUSER tee -a "$HOMEDIR/.zshenv" > /dev/null << EOF
+export XDG_CONFIG_HOME="\${XDG_CONFIG_HOME:-\$HOME/.config}"
+export XDG_DATA_HOME="\${XDG_DATA_DIR:-\$HOME/.local/share}"
+export XDG_STATE_HOME="\${XDG_STATE_HOME:-\$HOME/.local/state}"
+export XDG_CACHE_HOME="\${XDG_CACHE_HOME:-\$HOME/.cache}"
+export XDG_RUNTIME_DIR="\${XDG_RUNTIME_DIR:-/run/user/\$UID}"
+export ZDOTDIR="\$XDG_CONFIG_HOME/zsh"
+EOF
+for file in .zshrc .zprofile .zlogin .zlogout .zsh_history; do
+  sudo -u $THEUSER mv "$HOMEDIR/$file" "$HOMEDIR/.config/zsh/$file"
+done
+sudo -u $THEUSER tee -u "$HOMEDIR/.config/zsh/.zshrc" > /dev/null << EOF
+export HISTFILE="\${XDG_DATA_HOME:-\$HOME/.local/share}/zsh/.zsh_history"
+zstyle ':completion:*' cache-path "\${XDG_CACHE_HOME:-\$HOME/.cache}/zsh/zcompcache"
+compinit -d "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump-$ZSH_VERSION"
+EOF
+local ZSHDIR="$HOMEDIR/.oh-my-zsh"
+sudo -u $THEUSER tee -a "$ZSHDIR/custom/aliases.zsh" > /dev/null << EOF
+alias dush='du -sh'
+alias dushd='find . -mindepth 1 -maxdepth 1 -type d -exec du -sh {}+'
+alias tree0='tree --dirsfirst --gitignore'
+alias tree1='tree --dirsfirst --gitignore --timefmt="%Y-%m-%d %H:%M:%S" -sh'
+alias vi='/usr/bin/vim -i ~/.cache/vim/viminfo'
+alias vim='/usr/bin/vim -i ~/.cache/vim/viminfo'
+EOF
 }
 
-gen_user tom
+sudo useradd -m -s /usr/bin/zsh -G users tom
+config_user tom
 gen_user git
