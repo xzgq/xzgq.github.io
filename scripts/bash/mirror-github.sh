@@ -7,7 +7,7 @@ if ! wget -qN -O .mirror.list $BASE_URL; then
   echo "下载失败"
   exit
 fi
-while read project ; do
+while read project; do
   [[ -z "${project// /}" || "${project:0:1}" = "#" ]] && continue
   if ! [[ -z "$1" ]] ; then
     ( echo "$project" | grep "$1" > /dev/null ) || continue
