@@ -1,0 +1,6 @@
+# 参考1：https://docs.astral.sh/uv/concepts/configuration-files/
+# 参考2: https://docs.astral.sh/uv/reference/settings/
+
+[[index]]
+url = "http://mirrors.cloud.aliyuncs.com/pypi/simple"
+default = true

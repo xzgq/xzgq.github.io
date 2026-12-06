@@ -1,0 +1,42 @@
+# gitee
+Host gitee
+    HostName gitee.com
+    PreferredAuthentications publickey
+    User xzgq
+    IdentityFile ~/.ssh/id_ed25519
+
+# github
+Host github
+    HostName github.com
+    PreferredAuthentications publickey
+    User git
+    IdentityFile ~/.ssh/id_ed25519
+
+# gitlab
+Host gitlab
+    HostName gitlab.com
+    PreferredAuthentications publickey
+    User xzgq
+    IdentityFile ~/.ssh/id_ed25519
+
+Host sh0
+    HostName sh0.p-inv.cn
+    PreferredAuthentications publickey
+    User tom
+    AddressFamily inet
+    IdentityFile "~/.ssh/id_ed25519"
+
+Host sh1
+    HostName sh1.p-inv.cn
+    PreferredAuthentications publickey
+    User tom
+    AddressFamily inet
+    IdentityFile ~/.ssh/id_ed25519
+
+Host sh1v6
+    HostName sh1.p-inv.cn
+    PreferredAuthentications publickey
+    User tom
+    AddressFamily inet6
+    Port 9922
+    IdentityFile ~/.ssh/id_ed25519
