@@ -1,0 +1,170 @@
+#!/bin/bash
+
+common() {
+# 第一步
+# 配置基础hostname
+sudo tee /etc/hosts > /dev/null << EOF
+sh0.p-inv.cn
+EOF
+# 设置正确的时区
+sudo timedatectl set-timezone 'Asia/Shanghai'
+# 备份并更新apt源配置
+case $(lsb_release -cs) in
+  resolute)
+    SOURCES='/etc/apt/sources.list.d/ubuntu.list'
+    MIRRORS='https://mirrors.cloud.aliyuncs.com/ubuntu'
+    sudo cp $SOURCES $SOURCES.bak
+    sudo sed "s/^\(URIs: \).*$/\1$MIRRORS/" -i $SOURCES
+    ;;
+esac
+# 更新本地的软件包索引
+sudo apt-get update -y
+# 根据本地已有的软件包索引，将系统中已安装的软件包升级到最高版本
+sudo apt-get upgrade -yq
+
+# 第二步
+# 安装基础工具
+#   vim: 键盘驱动的文本编辑器
+#   git: 分布式版本控制工具
+#   zsh: 功能强大的Shell终端
+#   pass: 基于GPG的密码管理器
+#   zip: ZIP压缩工具
+#   unar: 综合解压工具
+#   htop: 交互式系统进程监控器
+#   dos2unix: DOS换行符转换工具
+#   postfix: 本地邮箱服务
+#   mailutils: 本地邮箱工具
+sudo apt-get install -yq vim git zsh pass zip unar htop dos2unix postfix mailutils
+
+# 第三步
+# 配置基础crontab
+#   0500：配置每天05:00要执行的内容
+sudo mkdir /etc/cron.0500
+sudo tee /etc/cron.0500/apt-refresh.sh > /dev/null << EOF
+#!/usr/bin/sh
+apt-get update -yq
+apt-get upgrade -yq
+EOF
+sudo tee -a /etc/crontab > /dev/null << EOF
+0  5    * * *   root	test -x /usr/sbin/anacron || ( cd / && run-parts --report /etc/cron.0500 )
+EOF
+
+}
+
+user_common() {
+# 第四步
+# 配置基础vim
+cat > ~/.vimrc << EOF
+set shiftwidth=4
+set tabstop=4
+set softtabstop=4
+set expandtab
+set smartindent
+set cindent
+set copyindent
+set preserveindent
+filetype plugin on
+filetype indent on
+EOF
+
+# 第五步
+# 安装oh-my-zsh
+MIRRORS='https://mirrors.tuna.tsinghua.edu.cn/git/ohmyzsh.git'
+git clone $MIRRORS
+pushd ohmyzsh/tools > /dev/null
+REMOTE=$MIRRORS sh install.sh
+# 安装过程会启动zsh，exit或Ctrl+D退出
+popd > /dev/null
+rm -rf ohmyzsh
+# 配置oh-my-zsh的风格主题
+sed -i -e "s/\(ZSH_THEME=\).*/\1\"darkblood\"/" ~/.zshrc
+# 配置oh-my-zsh自动更新
+sed -i -e "s/# \(zstyle ':omz:update' mode auto .*\)/\1/" ~/.zshrc
+}
+
+part1() {
+
+# sudo apt-get install -yq build-essential rustc cargo
+# sudo apt-get install -yq python3-venv python3-requests python3-pandas python3-matplotlib
+# 为求稳定，将只随sudo apt upgrade -yq更新
+
+# 第三步
+# 修复最小化安装限制man功能的情况
+# 将初始的exclude注释，变成正常搜索manpages内容
+sudo sed -e 's/^\(path-exclude=.*\)/#\1/' -i /etc/dpkg/dpkg.cfg.d/excludes
+# 将限制man功能的假/usr/bin/man删除
+sudo dpkg-divert --remove --no-rename /usr/bin/man
+# 重新安装man相关功能组件
+sudo apt-get install --reinstall --no-install-recommends -yq man-db manpages manpages-dev manpages-posix
+# 重建mandb
+sudo mandb
+
+}
+
+part2() {
+}
+
+part3() {
+# 第六步
+# 安装相关基础工具包
+#   libgmp-dev/libmpfr-dev/libmpc-dev/libisl-dev
+sudo apt-get install -yq libmpc-dev libisl-dev
+#   build-essentiqal
+# sudo apt-get install build-essential
+#   gcc-14/g++-14
+sudo apt-get install -yq gcc-14 g++-14
+#   pkg-config/autogen
+sudo apt-get install -yq pkg-config autogen
+#   gdb/gdb-doc/gdbserver
+sudo apt-get install -yq gdb gdb-doc gdbserver
+}
+
+part4() {
+# 第七步
+# 安装相关功能库
+#   libssl-dev/libb2-dev/libffi-dev/libreadline-dev
+#   libzstd-dev/libbz2-dev/liblzma-dev/liggdbm-dev/libgdbm-compat-dev
+#   libsqlite3-dev
+#   uuid-dev/tk-dev
+sudo apt-get install -yq libssl-dev libb2-dev libffi-dev libreadline-dev
+sudo apt-get install -yq libzstd-dev libbz2-dev liblzma-dev libgdbm-dev libgdbm-compat-dev
+sudo apt-get install -yq libsqlite3-dev libgle3-dev
+sudo apt-get install -yq uuid-dev tk-dev
+}
+
+part5() {
+# 第八步
+# 安装python
+CORES=$(($(lscpu -pCORE | tail -1)+1))
+VER=3.13.12
+[ -z "$1" ] || VER=$1
+VV=${VER%.*}
+DIR="Python-$VER"
+PKG="$DIR.tar.xz"
+URL="https://www.python.org/ftp/python/$VER/$PKG"
+[[ -r "$PKG" ]] || wget "$URL" || (rm -f "$PKG" ; exit)
+[[ -d "$DIR" ]] || tar -xJf "$PKG" || (rm -rf "$PKG" ; exit)
+BLDDIR="$DIR-build"
+mkdir -p $BLDDIR
+cd $BLDDIR
+../$DIR/configure \
+    --enable-shared \
+    --enable-optimizations \
+    || exit
+make -j$CORES || exit
+make -j$CORES test || exit
+sudo make install || exit
+cd ..
+rm -rf $DIR $BLDDIR $PKG
+LD_LIBRARY_PATH=/usr/local/lib python$VV -m venv $HOME/.venv
+}
+
+part6() {
+cat >> $HOME/.zshenv << EOF
+export LD_LIBRARY_PATH=/usr/local/lib
+EOF
+
+cat >> $HOME/.zshrc << EOF
+source \$HOME/.venv/bin/activate
+EOF
+}
