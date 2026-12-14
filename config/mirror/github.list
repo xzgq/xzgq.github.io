@@ -33,6 +33,7 @@ folke/ts-comments.nvim
 folke/which-key.nvim
 gflags/gflags
 google/snappy
+gregsexton/gitv
 h2oai/h2o-3
 highlightjs/highlight.js
 hrsh7th/cmp-emoji
