@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+#
+# 探测 wlp2s0 接口状态，获取本机 IP 与网关 IP
+# 用法: ./check_wifi.sh
+#
+
+IFACE="wlp2s0"
+
+# ---------- 1. 检查接口是否存在 ----------
+if ! ip link show "$IFACE" &>/dev/null; then
+    echo "错误: 接口 $IFACE 不存在" >&2
+    exit 1
+fi
+
+# ---------- 2. 检查接口是否 active ----------
+# 判断标准: 接口状态为 UP 且已分配 IP (state UP / 有 inet 地址)
+if ! ip link show "$IFACE" | grep -q "state UP"; then
+    echo "接口 $IFACE 未激活 (deactive)，退出。" >&2
+    exit 0
+fi
+
+# 进一步确认接口上有 IPv4 地址（否则也视为不可用）
+IP=$(ip -4 addr show dev "$IFACE" | awk '/inet /{print $2}' | cut -d/ -f1 | head -n1)
+
+if [[ -z "$IP" ]]; then
+    echo "接口 $IFACE 状态为 UP 但未获取到 IP，视为 deactive，退出。" >&2
+    exit 0
+fi
+
+echo "接口 $IFACE 已激活"
+echo "本机 IP: $IP"
+
+# ---------- 3. 获取该接口上的网关 IP ----------
+# 方法一: 从默认路由中筛选出经由该接口的网关
+GATEWAYIP=$(ip route show default dev "$IFACE" 2>/dev/null \
+            | awk '/default via/{print $3; exit}')
+
+# 方法二（兜底）: 若默认路由不在该接口上（例如多网卡场景），
+# 尝试从该接口所在子网的路由中解析
+if [[ -z "$GATEWAYIP" ]]; then
+    GATEWAYIP=$(ip route show dev "$IFACE" 2>/dev/null \
+                | awk '/via/{print $3; exit}')
+fi
+
+if [[ -z "$GATEWAYIP" ]]; then
+    echo "警告: 未能在接口 $IFACE 上找到网关 IP" >&2
+    exit 2
+fi
+
+echo "网关 IP: $GATEWAYIP"
+
+# 导出变量（若被 source 调用时可用）
+export IP GATEWAYIP
+
+# grep "M8PHOST=" /home/kylin/.oh-my-zsh/custom/aliases.zsh
+if sed "s/M8PHOST=\(.*\)/M8PHOST=$GATEWAYIP/" -i /home/kylin/.oh-my-zsh/custom/aliases.zsh; then
+    echo "M8PHOST 值已更新为 $GATEWAYIP"
+    export M8PHOST
+fi
