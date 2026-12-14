@@ -17,6 +17,7 @@ anchore/syft
 b0o/SchemaStore.nvim
 catppuccin/nvim
 davidhalter/jedi-vim
+dense-analysis/ale
 ellisonleao/gruvbox.nvim
 facebook/rocksdb
 facebook/zstd
