@@ -67,10 +67,12 @@ nvim-treesitter/nvim-treesitter-textobjects
 olimorris/codecompanion.nvim
 pola-rs/polars
 preservim/tagbar
+preservim/nerdtree
 pustota-theme/pustota.nvim
 rafamadriz/friendly-snippets
 rbong/vim-flog
 romkatv/gitstatus
+rust-lang/rust.vim
 saghen/blink.cmp
 starboy-07/quant-finance
 stevearc/conform.nvim
