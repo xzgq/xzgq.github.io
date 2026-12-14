@@ -76,6 +76,7 @@ rust-lang/rust.vim
 saghen/blink.cmp
 starboy-07/quant-finance
 stevearc/conform.nvim
+tpope/vim-fugitive
 vim-scripts/taglist.vim
 vim/vim
 windwp/nvim-ts-autotag
